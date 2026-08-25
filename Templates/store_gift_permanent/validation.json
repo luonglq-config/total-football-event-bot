@@ -1,0 +1,32 @@
+{
+  "requiredFields": [
+    "giftId",
+    "itemId",
+    "order",
+    "purchasingTimes",
+    "price",
+    "startTime",
+    "whiteBeginDate",
+    "endTime",
+    "giftName"
+  ],
+  "uniqueFields": [
+    "giftId"
+  ],
+  "integerFields": [
+    "giftId",
+    "itemId",
+    "order",
+    "purchasingTimes",
+    "price"
+  ],
+  "dateFormat": "YYYY-MM-DD HH:mm:ss",
+  "rules": {
+    "giftIdGreaterThan": 0,
+    "itemIdGreaterThan": 0,
+    "purchasingTimesGreaterThan": 0,
+    "priceMinimum": 0,
+    "whiteBeginDateBeforeOrEqualStartTime": true,
+    "startTimeBeforeEndTime": true
+  }
+}

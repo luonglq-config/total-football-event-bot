@@ -1,0 +1,46 @@
+{
+  "templateId": "store_gift_permanent",
+  "templateName": "Store Gift Permanent",
+  "version": "1.0",
+  "fileName": "template.xlsx",
+  "sheetName": "StoreGiftPermanent",
+  "headerRow": 1,
+  "typeRow": 2,
+  "descriptionRow": 3,
+  "dataStartRow": 4,
+  "columns": {
+    "giftId": "A",
+    "itemId": "B",
+    "order": "C",
+    "purchasingTimes": "D",
+    "refreshEveryday": "E",
+    "currencyType": "F",
+    "price": "G",
+    "discount": "H",
+    "retailPrice": "I",
+    "endDuration": "J",
+    "startTime": "K",
+    "whiteBeginDate": "L",
+    "endTime": "M",
+    "giftName": "N",
+    "priceColor": "O",
+    "classify": "P",
+    "tag": "Q",
+    "startDuration": "R",
+    "deleted": "S"
+  },
+  "defaults": {
+    "refreshEveryday": 0,
+    "currencyType": -1,
+    "discount": 10,
+    "endDuration": 0,
+    "priceColor": "<color=#533F22>{0}</color>",
+    "classify": "[0,8]",
+    "tag": 0,
+    "startDuration": 0,
+    "deleted": 0
+  },
+  "autoFill": {
+    "retailPriceFrom": "price"
+  }
+}

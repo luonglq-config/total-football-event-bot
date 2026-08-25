@@ -1,0 +1,276 @@
+{
+  "engineVersion": "1.0",
+  "ruleId": "store_gift_permanent",
+  "ruleVersion": "1.0.0",
+  "description": "Convert the Store_Gift 数值 sheet into t_store_gift_permanent_rule config rows.",
+  "source": {
+    "acceptedExtensions": [
+      ".xlsx"
+    ],
+    "sheet": {
+      "preferredNames": [
+        "特惠礼包"
+      ],
+      "fallback": "firstWorksheet"
+    },
+    "headerAliases": {
+      "startDate": [
+        "开始时间"
+      ],
+      "endDate": [
+        "结束时间"
+      ],
+      "order": [
+        "排序"
+      ],
+      "itemId": [
+        "道具ID",
+        "礼包道具ID",
+        "item_id"
+      ],
+      "giftName": [
+        "名称",
+        "礼包名称",
+        "language_gift_name_1"
+      ],
+      "rmbPrice": [
+        "现价rmb",
+        "现价RMB"
+      ],
+      "purchaseLimit": [
+        "限购次数"
+      ],
+      "refreshText": [
+        "是否刷新"
+      ],
+      "classify": [
+        "标签",
+        "classify"
+      ]
+    },
+    "repeatedHeadersAllowed": true,
+    "rowDetection": {
+      "mode": "dataRow",
+      "requiredNonBlank": [
+        "giftName",
+        "purchaseLimit",
+        "startDate",
+        "endDate"
+      ],
+      "ignoredRows": {
+        "blankRows": true,
+        "groupTitleRows": true,
+        "repeatedHeaderRows": true
+      }
+    }
+  },
+  "runtimeInputs": {
+    "startId": {
+      "type": "integer",
+      "required": true,
+      "minimum": 1,
+      "description": "First config id supplied by the operator. Each following output row increments it by 1."
+    }
+  },
+  "output": {
+    "templatePath": "templates/store_gift_permanent/template.xlsx",
+    "sheetName": "StoreGiftPermanent",
+    "preserveRows": [
+      1,
+      2,
+      3
+    ],
+    "dataStartRow": 4,
+    "clearExistingDataRows": true,
+    "columns": [
+      "id",
+      "item_id",
+      "order",
+      "purchasing_times",
+      "is_refresh_everyday",
+      "currency_type",
+      "price",
+      "discount",
+      "retail_prices",
+      "end_duration",
+      "start_time",
+      "white_begin_date",
+      "end_time",
+      "language_gift_name_1",
+      "price_color",
+      "classify",
+      "tag",
+      "start_duration",
+      "del"
+    ],
+    "fileNamePattern": "t_store_gift_permanent_rule_{firstId}-{lastId}.xlsx"
+  },
+  "transform": {
+    "id": {
+      "operation": "sequence",
+      "startFromRuntimeInput": "startId",
+      "increment": 1
+    },
+    "item_id": {
+      "operation": "copy",
+      "source": "itemId",
+      "type": "integer",
+      "required": true
+    },
+    "order": {
+      "operation": "copy",
+      "source": "order",
+      "type": "integer",
+      "required": true
+    },
+    "purchasing_times": {
+      "operation": "copy",
+      "source": "purchaseLimit",
+      "type": "integer",
+      "required": true,
+      "minimum": 1
+    },
+    "is_refresh_everyday": {
+      "operation": "map",
+      "source": "refreshText",
+      "normalize": [
+        "trim",
+        "removeWhitespace"
+      ],
+      "values": {
+        "不刷新": 0,
+        "每日刷新": 1,
+        "每周刷新": 7
+      },
+      "unknownValue": "error"
+    },
+    "currency_type": {
+      "operation": "conditional",
+      "condition": {
+        "operator": "isBlank",
+        "source": "rmbPrice"
+      },
+      "whenTrue": 1,
+      "whenFalse": -1
+    },
+    "price": {
+      "operation": "conditional",
+      "condition": {
+        "operator": "isBlank",
+        "source": "rmbPrice"
+      },
+      "whenTrue": 0,
+      "whenFalse": {
+        "operation": "copy",
+        "source": "rmbPrice",
+        "type": "number"
+      }
+    },
+    "discount": {
+      "operation": "constant",
+      "value": 10
+    },
+    "retail_prices": {
+      "operation": "reference",
+      "field": "price"
+    },
+    "end_duration": {
+      "operation": "constant",
+      "value": 0
+    },
+    "start_time": {
+      "operation": "dateTime",
+      "sourceDate": "startDate",
+      "time": "10:00:00",
+      "outputFormat": "yyyy-MM-dd HH:mm:ss"
+    },
+    "white_begin_date": {
+      "operation": "dateTime",
+      "sourceDate": "startDate",
+      "dateOffsetDays": -1,
+      "time": "08:00:00",
+      "outputFormat": "yyyy-MM-dd HH:mm:ss"
+    },
+    "end_time": {
+      "operation": "dateTime",
+      "sourceDate": "endDate",
+      "time": "23:59:59",
+      "outputFormat": "yyyy-MM-dd HH:mm:ss"
+    },
+    "language_gift_name_1": {
+      "operation": "copy",
+      "source": "giftName",
+      "type": "string",
+      "required": true,
+      "preserveSourceText": true
+    },
+    "price_color": {
+      "operation": "constant",
+      "value": "<color=#533F22>{0}</color>"
+    },
+    "classify": {
+      "operation": "copy",
+      "source": "classify",
+      "type": "jsonString",
+      "default": "[]"
+    },
+    "tag": {
+      "operation": "constant",
+      "value": 0
+    },
+    "start_duration": {
+      "operation": "constant",
+      "value": 0
+    },
+    "del": {
+      "operation": "constant",
+      "value": 0
+    }
+  },
+  "validation": {
+    "failOnMissingRequiredHeader": true,
+    "failOnMissingItemId": true,
+    "failOnDuplicateItemId": true,
+    "failOnDuplicateOutputId": true,
+    "failOnUnknownRefreshText": true,
+    "requireStartDateOnOrBeforeEndDate": true,
+    "requireNonNegativePrice": true,
+    "requireFreeRowsToHaveBlankRmbPrice": true,
+    "requirePaidRowsToHaveNumericRmbPrice": true,
+    "dateInputTypes": [
+      "excelSerial",
+      "excelDate",
+      "dateString"
+    ],
+    "dateStringFormats": [
+      "yyyy-MM-dd",
+      "yyyy/MM/dd",
+      "M/d/yyyy",
+      "M/d/yy"
+    ]
+  },
+  "preview": {
+    "requiredBeforeExport": true,
+    "fields": [
+      "id",
+      "item_id",
+      "order",
+      "purchasing_times",
+      "is_refresh_everyday",
+      "currency_type",
+      "price",
+      "start_time",
+      "white_begin_date",
+      "end_time",
+      "language_gift_name_1",
+      "classify"
+    ]
+  },
+  "notes": [
+    "The source columns 每1RMB期望, 性价比, 折扣, 出售方式, 售价TF, 礼包类型, reward columns, and 总价值TF are not used by this config rule.",
+    "The source 标签 column maps to output classify. Output tag remains the constant 0.",
+    "A blank 现价rmb means a free gift: currency_type=1, price=0, retail_prices=0.",
+    "The parser copies order directly from 排序 and never applies per-group order offsets.",
+    "The parser copies gift names exactly and does not silently repair punctuation or spelling."
+  ]
+}

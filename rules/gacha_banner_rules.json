@@ -1,0 +1,239 @@
+{
+  "meta": {
+    "skill_name": "gacha-banner-suzhi",
+    "display_name": "Gacha Banner 数值",
+    "version": "1.0.0",
+    "description": "Rule engine config cho việc build/validate file 数值表 gacha banner của VNG football game. Dùng cho bot Discord tự động check/gen player list."
+  },
+
+  "source_files": {
+    "master_pool": {
+      "description": "File Pool tổng mới nhất (luôn dùng bản mới nhất được upload)",
+      "sheet": "新卡池汇总表",
+      "columns": {
+        "A": "id",
+        "B": "theme",
+        "C": "is_active_filter (=1 để dùng)",
+        "D": "club_id",
+        "E": "club_name_cn",
+        "F": "league_id",
+        "G": "league_name_cn",
+        "H": "player_name_cn",
+        "I": "position",
+        "J": "ovr",
+        "K": "country_id",
+        "L": "country_name",
+        "M": "original_pool_flag (nếu = '#N/A' -> cấm dùng cho file loại wish_pool_600, xem technical_notes)"
+      },
+      "note": "theme 'TOTS2526' (roster 2526赛季之星) đã tích hợp sẵn trong file mới, không cần file roster rời 58xxx nữa."
+    },
+    "roster_legacy_fallback": {
+      "description": "CHỈ dùng nếu Pool tổng CHƯA có theme TOTS2526",
+      "files": ["2526赛季之星一期名单.xlsx (sheet OVR, dùng cột 最高OVR)", "2526赛季之星二期名单.xlsx (sheet Sheet1)"],
+      "phase1_leagues": ["English League(EPL)", "Serie A", "Ligue 1"],
+      "phase2_leagues": ["西甲(La Liga)", "德甲(Bundesliga)", "其他"]
+    }
+  },
+
+  "banned_themes": {
+    "always_banned": ["Ambassador", "WorldCupLegend"],
+    "conditionally_banned": {
+      "Germany_GermanyPremier": {
+        "themes": ["Germany", "GermanyPremier"],
+        "banned_unless": ["pool_is_bundesliga_specific", "pool_type == 'wish_pool_5leagues' (五大联赛心愿定制/五大联赛精选)"]
+      },
+      "WorldCup26_family": {
+        "themes": ["WorldCup26", "WorldCup2026", "Germany2026", "France", "Portugal", "Belgium", "Norway"],
+        "banned_unless": ["'最佳阵容' xuất hiện trong tên pool (Best XI type)"],
+        "note": "Đây là rule bị vi phạm nhiều lần nhất trong quá trình build — LUÔN kiểm tra tên pool trước khi cho phép các theme này lọt vào, đặc biệt khi làm 'SEA boost' (tìm ứng viên CLB cụ thể) dễ vô tình quét trúng theme cấm nếu không filter."
+      }
+    }
+  },
+
+  "global_rules": {
+    "no_duplicate_id": "Không trùng ID trong 1 file.",
+    "no_duplicate_real_person": {
+      "rule": "Không trùng người thật (theo tên) dù khác ID/theme.",
+      "implementation_warning": "Khi build nhiều candidate trong 1 vòng lặp, PHẢI purge tên vừa chọn khỏi TẤT CẢ list ứng viên đang cache (kể cả list khác giải/khác vòng lặp con) — lỗi hay gặp: chỉ lọc 1 lần lúc build list rồi pop() nhiều lần, hoặc list 'missing' tính 1 lần trước vòng lặp swap.",
+      "exceptions": [
+        {
+          "case": "pool_is_worldcup_or_bestxi",
+          "allow": true
+        },
+        {
+          "case": "duplicate_of_key_player_individual_UP_banner",
+          "allow": true,
+          "condition": "OVR của bản trùng PHẢI THẤP HƠN OVR của bản Key (không được bằng/cao hơn)"
+        }
+      ]
+    },
+    "ovr_71_82_theme_lock": {
+      "rule": "OVR 71-82 CHỈ có theme '25/26' tồn tại trong toàn Pool, áp dụng cho MỌI loại pool.",
+      "allow_duplicate_with_previous_period": true
+    },
+    "key_player_row": "Key luôn ở row 4 (dòng đầu bảng data). Nếu nhiều Key: TẤT CẢ thẻ của MỌI Key lên đầu trước (sort OVR giảm dần trong khối Key), rồi mới tới phần còn lại (cũng sort OVR giảm dần).",
+    "ovr_floor_ceiling": {
+      "floor": 71,
+      "ceiling": 97,
+      "note": "OVR97 toàn Pool chỉ có tối đa 3 người (Messi/Ronaldo/Dembélé) — dễ bị banner khác vét hết."
+    },
+    "dynamic_id_array_formula": {
+      "rule": "Mọi file dựng xong phải có công thức ĐỘNG gom toàn bộ ID cột 标识 (A) thành [XXX,XXX,...] tại ô I22 hoặc I23.",
+      "formula_template": "=\"[\"&TEXTJOIN(\",\",TRUE,A4:A{last_row})&\"]\""
+    },
+    "verify_before_confirm": "Luôn verify bằng code trực tiếp trên file thật trước khi báo số liệu cho user — không suy đoán."
+  },
+
+  "pool_types": {
+    "individual_up_banner": {
+      "match_name_pattern": ["赛季之星", "年度之星", "经典时刻", "欧战之星"],
+      "template_file": "年度之星拉登贝莱个人up.xlsx (Dembélé template)",
+      "sheet": "数值表",
+      "layout": {
+        "id_column": "A (dòng 4 trở đi)",
+        "formula_columns": "B-H, copy y hệt xuống mọi dòng, KHÔNG hardcode",
+        "array_formula_V4": "=_xlfn._xlws.SORT(_xlfn.UNIQUE(D4:D306),1,-1)",
+        "price_weight_table": {
+          "location": "cột J:M (hoặc I:L tuỳ file), dòng 4-19/20",
+          "columns": ["评分(OVR)", "单价", "权重", "期待值"],
+          "ovr97_fix": "Nếu banner có OVR97 mà bảng thiếu dòng 97 (lỗi có sẵn từ mẫu gốc) -> thêm dòng 97 lên đầu, trọng số=1 (bằng OVR96), dịch mọi dòng dưới (bracket helper/SUM/reward table) xuống 1 dòng và update range formula."
+        },
+        "reward_package_table": {
+          "location": "~dòng 31-40, cột K(礼包ID)/L(中文名)",
+          "rule": "ID gói quà PHẢI đúng THEME của banner, tra theo file 卡池进度奖励汇总表.xlsx nếu có. KHÔNG copy nguyên ID của theme khác."
+        }
+      },
+      "theme_lock_by_type": {
+        "赛季之星": {"theme": "key_theme (thường TOTS2425)", "league": "ưu tiên giải Key", "ovr_range": "85-96"},
+        "欧战之星": {"theme": "key_theme (thường UEFA2526)", "league": "ưu tiên giải Key", "ovr_range": "83-96"},
+        "年度之星": {"theme": "đa theme, không khoá", "league": "không khoá"},
+        "经典时刻": {"theme": "đa theme, không khoá", "league": "không khoá"}
+      },
+      "priority_order": {
+        "theme_locked_types": ["CLB Key (cap 2/mốc)", "giải khác cân bằng (1-4 tuỳ cỡ mốc)", "giải Key", "mở toàn Pool"],
+        "multi_theme_types": ["CLB Key", "giải Key", "theme Key", "mở toàn Pool"]
+      },
+      "target_quantity_table_default": {
+        "97": 5, "96": 6, "95": 6, "94": 12, "93": 12, "92": 11, "91": 10, "90": 10,
+        "89": 11, "88": 8, "87": 11, "86": 9, "85": 12, "84": 11, "83": 11,
+        "82": 15, "81": 15, "80": 15, "79": 15, "78": 15, "77": 15, "76": 15,
+        "75": 15, "74": 15, "73": 20, "72": 13, "71": 14
+      }
+    },
+
+    "best_xi_pool": {
+      "match_name_pattern": ["最佳阵容"],
+      "mandatory_11_theme": "最佳 / WorldCup26",
+      "mandatory_11_roster": [
+        {"pos": "GK", "name": "Unai Simón"},
+        {"pos": "LB", "name": "Marc Cucurella"},
+        {"pos": "CB", "name": "Lisandro Martínez"},
+        {"pos": "CB", "name": "Pau Cubarsí"},
+        {"pos": "RB", "name": "Pedro Porro"},
+        {"pos": "CDM", "name": "Rodri"},
+        {"pos": "CM", "name": "Jude Bellingham"},
+        {"pos": "CAM", "name": "Michael Olise"},
+        {"pos": "LW", "name": "Kylian Mbappé"},
+        {"pos": "RW", "name": "Lionel Messi"},
+        {"pos": "ST", "name": "Erling Haaland"}
+      ],
+      "always_excluded_names": ["Harry Kane (哈里·凯恩)", "Dayot Upamecano (于帕梅卡诺)", "Enzo Fernández (恩佐)"],
+      "exclusion_note": "Loại trừ 3 tên trên khỏi MỌI banner Best XI, TRỪ KHI chính họ là Key/chủ đề của banner đó.",
+      "wc26_ovr_cap_for_league_specific_pool": {
+        "rule": "Với pool 最佳阵容 gắn 1 giải cụ thể (vd 英超最佳阵容), chỉ thêm Best-XI member có card WC26 OVR <= 96 tại đúng giải đó.",
+        "if_ovr_too_high": "Thay bằng card theme 'TOTS2526' của chính người đó (dù OVR TOTS2526 vẫn có thể > 96, chấp nhận vì là bản thay thế tốt nhất có).",
+        "if_no_substitute_exists": "Bỏ qua, không thêm được, báo rõ cho user."
+      },
+      "theme_only_rule": "Pool 'WC/Best XI' CHỈ dùng theme WorldCup26 cho tầng cao (83-99); KHÔNG mix theme cũ (TOTS2425/25Year/UEFA2526/Highlight...) trừ khi không đủ.",
+      "low_tier_71_82": "WorldCup26 không phủ OVR71-82 -> bắt buộc dùng theme 25/26 riêng cho dải này.",
+      "multi_key_rule": "Nếu pool có nhiều Key (vd Rodri+Cucurella+Porro+Cubarsí+Unai Simón), TẤT CẢ progression cards của MỌI Key lên đầu bảng, sort OVR giảm dần.",
+      "target_quantity_table_default": {
+        "99": 1, "98": 2, "97": 4, "96": 5, "95": 7, "94": 11, "93": 13, "92": 12, "91": 12,
+        "90": 14, "89": 12, "88": 11, "87": 11, "86": 9, "85": 12, "84": 12, "83": 12,
+        "77-82_total": 74, "71-76_total": 49
+      }
+    },
+
+    "wish_pool_league_specific": {
+      "match_name_pattern": ["联赛心愿定制", "联赛精选", "混合主题"],
+      "description": "Pool wish cho 1 giải cụ thể (vd 英超联赛心愿定制, 意甲联赛心愿定制...) hoặc dạng '最佳阵容' cho 1 giải (德甲最佳/英超最佳)",
+      "allowed_high_tier_themes_mixed_type": ["25Year", "TOTS2425", "EuroCup", "UEFA2526", "Highlight"],
+      "allowed_high_tier_themes_bestxi_type": ["25Year", "TOTS2425", "EuroCup", "UEFA2526", "Highlight", "GoldenBoy", "Transfer25", "TOTS2526", "WorldCup26 (chỉ nếu tên pool có 最佳阵容/最佳)"],
+      "low_tier_71_82": "theme '25/26' duy nhất, bắt buộc.",
+      "ambassador": "TUYỆT ĐỐI KHÔNG được có trong bất kỳ pool loại này.",
+      "germany_theme_exception": "Được phép Germany/GermanyPremier nếu pool CHÍNH LÀ về giải Đức, hoặc pool loại 五大联赛心愿定制/五大联赛精选.",
+      "target_quantity": "Lấy từ file dev tham khảo (nếu có) — luôn đếm chính xác bằng code, không đoán.",
+      "sea_market_adjustment": {
+        "rule": "Được phép tăng/giảm số lượng theo CLB được ưa chuộng ở SEA (MU, Arsenal, Liverpool cho Anh; Bayern, Dortmund cho Đức; Juventus, AC Milan, Inter cho Ý).",
+        "implementation_warning": "Khi tìm ứng viên CLB để boost, PHẢI giới hạn trong đúng allowed_themes của pool đó — lỗi hay gặp: tìm kiếm trên toàn bộ Pool tổng không giới hạn theme, vô tình kéo theo Ambassador/WorldCup26/theme quốc gia bị cấm."
+      }
+    },
+
+    "wish_pool_5leagues": {
+      "match_name_pattern": ["五大联赛心愿定制", "五大联赛精选"],
+      "total_required": {
+        "fixed": 600,
+        "rule": "LUÔN LUÔN phải đủ chính xác 600, không được thiếu."
+      },
+      "ovr_cap": {
+        "96": {"min": 5, "max": 6},
+        "95": {"min": 5, "max": 8},
+        "note": "Đây là giới hạn TRÊN, không phải target cố định — nếu thuật toán ra nhiều hơn phải cắt bớt."
+      },
+      "allowed_themes_high_tier": ["Germany", "GermanyPremier", "TOTS2425", "25Year", "UEFA2526", "Highlight", "GoldenBoy", "EuroCup"],
+      "banned": ["WorldCup26", "Ambassador"],
+      "critical_technical_warning": {
+        "column_M_check": "Nếu cột M ('原卡池投放') của 1 ID trong Pool tổng = '#N/A', ID đó CHẮC CHẮN lỗi N/A khi build file loại này (nguồn dùng '全名单 卡池匹配', không phải VLOOKUP thẳng Pool tổng). Luôn lọc bỏ M='#N/A' trước khi chọn.",
+        "roster_incompatibility": "Roster mới 58xxx (TOTS2526 rời file) THƯỜNG LỖI N/A trong loại file này — mặc định KHÔNG dùng, trừ khi Pool tổng đã tích hợp sẵn theme TOTS2526 (thì dùng bình thường qua Pool tổng, không qua roster rời).",
+        "never_reuse_broken_output_as_template": "TUYỆT ĐỐI KHÔNG dùng lại chính file OUTPUT đã lỡ lỗi làm mẫu cho lần sửa kế tiếp — luôn quay về file mẫu GỐC sạch. Lỗi từng xảy ra: 1 cell bị hardcode giá trị text thay vì formula, lan ra toàn bộ 600 dòng qua nhiều lần build chồng."
+      },
+      "refresh_period_process": {
+        "step1": "Lấy toàn bộ TÊN (không chỉ ID) của kỳ trước làm danh sách loại trừ.",
+        "step2": "Thử build KHÔNG trùng tên nào với kỳ trước.",
+        "escalation_if_short": [
+          "1. Cho trùng người (khác thẻ) ở tầng OVR cao (91-96) trước, giữ khác biệt hoàn toàn ở tầng thấp",
+          "2. Cho trùng luôn ở tầng thấp nếu vẫn thiếu",
+          "3. Mượn chính xác theme/ID từ file kỳ trước (không phải theme cấm) để bù",
+          "4. CHỈ mở WorldCup26 nếu user xác nhận đồng ý rõ ràng",
+          "LUÔN hỏi xác nhận user trước khi nới rule ở bước tiếp theo, không tự ý."
+        ]
+      }
+    },
+
+    "monthly_pool": {
+      "match_name_pattern": ["月度卡池"],
+      "description": "Gần bằng toàn bộ Pool tổng (~2800-3100 người).",
+      "protected_theme": "Ambassador不投放 — giữ nguyên, không đụng.",
+      "adjustment_method": "Thêm/bớt cầu thủ theo CLB cụ thể (vd tăng MU/Arsenal cho SEA), KHÔNG rebuild từ đầu."
+    }
+  },
+
+  "cross_check_checklist": [
+    "assert len(ids) == len(set(ids))  # không trùng ID",
+    "assert không trùng TÊN (trừ exception đã khai báo)",
+    "check mọi ID resolve được trong Pool tổng ĐANG DÙNG cho ĐÚNG loại file (xem critical_technical_warning)",
+    "check Ambassador/WorldCup26/Germany theo đúng banned_themes cho từng pool_type",
+    "nếu banner có OVR97 -> đã fix bảng giá + reward package",
+    "Key (hoặc tất cả Key) ở đầu bảng, đúng thứ tự OVR giảm dần",
+    "verify cột B-G ở NHIỀU dòng random là formula sống (bắt đầu bằng '='), không phải giá trị cứng",
+    "external link (xl/externalLinks/) còn nguyên sau khi save bằng openpyxl",
+    "công thức ID động [XXX,XXX] đã có ở I22/I23",
+    "báo cáo số liệu thật đã verify bằng code, không đoán"
+  ],
+
+  "grand_content_pity_formula": {
+    "description": "Công thức tính % kỳ vọng cho hệ thống bảo hiểm đại thưởng (grand_content trong ActivityAgentInfo)",
+    "formula": "expected_pct(OVR=X trong bậc rating Y) = weight(X) / sum(weight cho mọi OVR trong CÙNG bậc Y) * bucket_total_pct(Y)",
+    "example_verified": {
+      "bucket": "4-3 (OVR87 trở lên)",
+      "bucket_total_pct": 1.98,
+      "note": "Đã verify khớp gần tuyệt đối với log thực tế game (sai lệch <5% ở các mốc phổ biến, dao động nhiều hơn ở mốc cực hiếm do nhiễu thống kê mẫu nhỏ — bình thường)."
+    },
+    "rating_tier_ovr_mapping_example": {
+      "4-1": "OVR 83-84",
+      "4-2": "OVR 85-86",
+      "4-3": "OVR 87 trở lên"
+    },
+    "note_tier_1_2_3": "Bậc rating 1/2/3 là cơ chế rarity CHUNG của game (không thuộc riêng banner), KHÔNG thể verify chỉ bằng file 数值表 của 1 banner — cần file config rarity tổng của hệ thống."
+  }
+}

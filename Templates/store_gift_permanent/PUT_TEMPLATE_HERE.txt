@@ -1,0 +1,3 @@
+Copy file config gốc vào thư mục này và đổi tên thành:
+
+template.xlsx
